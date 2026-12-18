@@ -39,24 +39,15 @@ jobs:
           npm i -g npm@^11.5.1
           npm --version
 
-      - name: Verify Floeterm release version consistency
-        run: node scripts/check_release_version_consistency.mjs
-
-      - name: Verify paired release tags
-        if: startsWith(github.ref, 'refs/tags/')
-        run: node scripts/check_release_version_consistency.mjs --tag "$GITHUB_REF_NAME"
-
-      - name: Verify tag matches package version
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Verify paired tags and build the exact release commit
         run: |
           set -euo pipefail
-          TAG_VERSION="${GITHUB_REF_NAME#v}"
-          PKG_VERSION="$(node -p "require('./terminal-web/package.json').version")"
-          echo "tag=$TAG_VERSION pkg=$PKG_VERSION"
-          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
-            echo "Tag version ($TAG_VERSION) does not match terminal-web package version ($PKG_VERSION)" >&2
-            exit 1
+          RELEASE_TAG="$GITHUB_REF_NAME"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            RELEASE_TAG="v$(node -p "require('./terminal-web/package.json').version")"
+            git checkout --detach "refs/tags/$RELEASE_TAG"
           fi
+          node scripts/check_release_version_consistency.mjs --tag "$RELEASE_TAG"
 
       - name: Check if @floegence/floeterm-terminal-web is already published
         id: terminal_web_exists
@@ -83,4 +74,4 @@ jobs:
       - name: Publish @floegence/floeterm-terminal-web (npm Trusted Publisher)
         if: steps.terminal_web_exists.outputs.exists != 'true'
         working-directory: terminal-web
-        run: npm publish --access public --provenance
+        run: npm publish --access public --provenance --ignore-scripts

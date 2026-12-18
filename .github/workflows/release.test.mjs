@@ -10,9 +10,9 @@ test('top-level release tags publish only the semantic terminal web package', as
 
   assert.match(workflow, /push:\s*\n\s+tags:\s*\n\s+- "v\*\.\*\.\*"/);
   assert.match(workflow, /npm-publish-terminal-web:/);
-  assert.match(workflow, /npm publish --access public --provenance/);
+  assert.match(workflow, /npm publish --access public --provenance --ignore-scripts/);
   assert.match(workflow, /check_release_version_consistency\.mjs/);
-  assert.match(workflow, /--tag \"\$GITHUB_REF_NAME\"/);
+  assert.match(workflow, /--tag \"\$RELEASE_TAG\"/);
   assert.doesNotMatch(workflow, /beamterm|renderer|wasm-pack/i);
 });
 
