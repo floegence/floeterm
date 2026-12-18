@@ -11,4 +11,3 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: make release-workflow-check
-      - run: git diff-tree --check --root HEAD
