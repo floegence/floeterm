@@ -42,7 +42,10 @@ test('updates the existing canvas backing for DPR-only changes at fixed CSS geom
   const initial = await readSurface(page);
 
   for (const dpr of [1.5, 2, 1]) {
-    await cdp.send('Emulation.setDeviceMetricsOverride', {
+    // Chromium can coalesce a same-as-default override without notifying
+    // resolution listeners. Exercise the real return to the original display.
+    if (dpr === initial.dpr) await cdp.send('Emulation.clearDeviceMetricsOverride');
+    else await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: viewport.width,
       height: viewport.height,
       deviceScaleFactor: dpr,
@@ -62,6 +65,7 @@ test('updates the existing canvas backing for DPR-only changes at fixed CSS geom
         && state.presentation.height === state.presentation.rows;
     }, { message: `semantic canvas did not settle at DPR ${dpr}` }).toBe(true);
     const state = await readSurface(page);
+    expect(state.css).toEqual(initial.css);
     expect(state.identity).toBe('stable');
     expect(state.connected).toBe(true);
     expect(state.canvases).toBe(1);
