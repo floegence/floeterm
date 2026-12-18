@@ -6,6 +6,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
+	"sync"
 	"testing"
 
 	terminal "github.com/floegence/floeterm/terminal-go"
@@ -135,7 +137,8 @@ func TestManagerBackendExplicitActivationTransfersControllerAndViewport(t *testi
 		t.Fatal(err)
 	}
 	defer detachActivity()
-	var workbenchPresentations []struct {
+	var presentationsMu sync.Mutex
+	var received []struct {
 		Sequence uint64                    `json:"sequence"`
 		Geometry terminal.TerminalGeometry `json:"geometry"`
 		Frame    struct {
@@ -159,7 +162,9 @@ func TestManagerBackendExplicitActivationTransfersControllerAndViewport(t *testi
 			t.Errorf("decode presentation: %v", decodeErr)
 			return false
 		}
-		workbenchPresentations = append(workbenchPresentations, presentation)
+		presentationsMu.Lock()
+		received = append(received, presentation)
+		presentationsMu.Unlock()
 		return true
 	}})
 	if err != nil {
@@ -212,6 +217,9 @@ func TestManagerBackendExplicitActivationTransfersControllerAndViewport(t *testi
 	if controller.AttachmentID != "workbench" || controller.TransportGeneration != 7 || controller.Epoch != activated.ControllerEpoch {
 		t.Fatalf("controller=%+v", controller)
 	}
+	presentationsMu.Lock()
+	workbenchPresentations := slices.Clone(received)
+	presentationsMu.Unlock()
 	if len(workbenchPresentations) == 0 {
 		t.Fatal("activation did not broadcast a Presentation")
 	}
