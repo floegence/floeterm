@@ -74,12 +74,11 @@ jobs:
         working-directory: terminal-web
         run: |
           npm ci
-          npx playwright install --with-deps chromium
 
-      - name: Lint / Test / Browser / Build / Package Artifact
+      - name: Prepare the already qualified package for publication
         if: steps.terminal_web_exists.outputs.exists != 'true'
         working-directory: terminal-web
-        run: npm run lint && npm test && npm run test:browser && npm run build && npm run check:package-artifact
+        run: npm run build
 
       - name: Publish @floegence/floeterm-terminal-web (npm Trusted Publisher)
         if: steps.terminal_web_exists.outputs.exists != 'true'

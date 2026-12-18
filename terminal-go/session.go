@@ -1262,6 +1262,9 @@ func (s *Session) WriteDataWithSource(data []byte, sourceConnID string) error {
 	_ = sourceConnID
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.inputOwner != nil {
+		return ErrInputReserved
+	}
 
 	if s.PTY == nil {
 		return fmt.Errorf("PTY not available")

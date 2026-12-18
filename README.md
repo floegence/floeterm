@@ -63,8 +63,8 @@ Key contracts:
 Install the released packages:
 
 ```bash
-go get github.com/floegence/floeterm/terminal-go@v0.28.2
-npm install @floegence/floeterm-terminal-web@0.28.2
+go get github.com/floegence/floeterm/terminal-go@v0.29.0
+npm install @floegence/floeterm-terminal-web@0.29.0
 ```
 
 ## Browser Integration
@@ -205,3 +205,9 @@ The build applies `scripts/native_cell_background.patch` to the pinned adapter, 
 | [`e2e/`](./e2e) | Real-process functional and diagnostic performance tests |
 
 See [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) for third-party licensing.
+
+CI checks release metadata and workflow policy. Before publishing, run the full
+local gate on the final candidate with the real shell matrix enabled. This
+includes native race, fault containment and sanitizer checks for the host.
+Use macOS (including system Bash 3) and Linux (Bash 5) hosts for cross-platform
+qualification. The release job packages the qualified source for npm.

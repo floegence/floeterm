@@ -5,7 +5,11 @@ SHELL := /bin/bash
 GO_MODULES := terminal-go app/backend
 
 .PHONY: check
-check: release-workflow-check go-test-race go-vuln web-check e2e-check
+check: release-workflow-check go-test-race native-check native-fault-check native-sanitizer-check go-vuln web-check e2e-check
+
+.PHONY: native-fault-check
+native-fault-check:
+	@cd terminal-go && GOWORK=off go test -tags 'floeterm_native floeterm_test_fault' ./internal/nativevt -run '^TestNativeFatalFaultIsContainedToDisposableSubprocess$$'
 
 .PHONY: release-workflow-check
 release-workflow-check:

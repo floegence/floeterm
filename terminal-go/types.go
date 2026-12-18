@@ -308,6 +308,7 @@ type Session struct {
 	latestPresentationSequence    uint64
 	controllerState               ControllerState
 	semanticAttachments           map[string]SemanticAttachment
+	inputOwner                    *InputReservation
 	semanticActor                 *SessionActor
 	contextFrames                 []terminalContextFrame
 	contextSeenFrameIDs           map[string]struct{}

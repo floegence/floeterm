@@ -4,6 +4,7 @@ package terminal
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"os"
 	"strings"
@@ -791,5 +792,60 @@ func TestDetachedNativeOutputKeepsLatestPresentationWithoutBackpressure(t *testi
 	latest, ok := session.LatestPresentation()
 	if !ok || latest.Sequence != 20 {
 		t.Fatalf("detached latest presentation=%+v ok=%v", latest, ok)
+	}
+}
+
+func TestReservedInputDetachedNativePTY(t *testing.T) {
+	manager := NewManager(ManagerConfig{Logger: NopLogger{}})
+	s, err := manager.CreateProgramSession("detached", t.TempDir(), Program{Executable: "/bin/sh", Args: []string{"-c", "echo READY; read -r line; i=0; while [ $i -lt 30 ]; do echo $i; i=$((i+1)); done; echo RESULT-$line; read -r finish"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer manager.Cleanup()
+	g := s.CanonicalGeometry()
+	if err := manager.ActivateSession(s.ID, g.Cols, g.Rows); err != nil {
+		t.Fatal(err)
+	}
+	owner, err := s.ReserveInput()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer owner.Release()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	wait := func(text string) SemanticPresentation {
+		var seq uint64
+		for {
+			p, err := s.WaitPresentation(ctx, seq)
+			if err != nil {
+				t.Fatal(err)
+			}
+			seq = p.Sequence
+			var b strings.Builder
+			for _, row := range p.Frame.Rows {
+				for _, c := range row.Cells {
+					b.WriteString(c.Text)
+				}
+			}
+			if strings.Contains(b.String(), text) {
+				return p
+			}
+		}
+	}
+	initial := wait("READY")
+	if err := owner.Send(ctx, initial.Sequence, SemanticInput{Kind: "text", Text: "abc"}, true); err != nil {
+		t.Fatal(err)
+	}
+	result := wait("RESULT-abc")
+	if result.Geometry.Cols != 80 || result.Geometry.Rows != 24 || result.Frame.History.ScreenStartOffset < 1 {
+		t.Fatal(result.Geometry, result.Frame.History)
+	}
+	history, err := s.HistoryRows(result.Sequence, 0, 1)
+	if err != nil || len(history.Rows) != 1 {
+		t.Fatal(err)
+	}
+	owner.Release()
+	if err := s.WriteData("finish\n"); err != nil {
+		t.Fatal(err)
 	}
 }

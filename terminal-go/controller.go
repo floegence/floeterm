@@ -119,6 +119,11 @@ func (s *Session) ClearSemanticScreen(attachmentID, principalID string, generati
 		return SemanticPresentation{}, err
 	}
 	s.mu.Lock()
+	if s.inputOwner != nil {
+		s.mu.Unlock()
+		s.endPTYResize()
+		return SemanticPresentation{}, ErrInputReserved
+	}
 	if s.closed || s.semanticActor == nil {
 		s.mu.Unlock()
 		s.endPTYResize()
@@ -452,6 +457,9 @@ func (s *Session) semanticInteractionStateLocked(
 	principalID string,
 	transportGeneration uint64,
 ) (ControllerState, error) {
+	if s.inputOwner != nil {
+		return ControllerState{}, ErrInputReserved
+	}
 	if s.closed || !s.isActive || s.PTY == nil {
 		return ControllerState{}, errSessionClosed
 	}
@@ -516,6 +524,9 @@ func (s *Session) InteractSemantic(attachmentID, principalID string, transportGe
 }
 
 func (s *Session) applySemanticInputLocked(input SemanticInput) (bool, error) {
+	if s.inputOwner != nil {
+		return false, ErrInputReserved
+	}
 	write := s.writePTY
 	if write == nil {
 		write = s.PTY.Write

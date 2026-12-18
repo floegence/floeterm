@@ -242,3 +242,18 @@ history snapshots and publishing the new history epoch. Unexpected mutation erro
 fail the session closed rather than claiming rollback of already-pruned history.
 Hosts persist their own defaults and require explicit confirmation before trimming
 an existing session. Native engine support is required for non-default budgets.
+
+## View-independent input
+
+Activate the session with its existing canonical geometry. Read the current
+presentation with `LatestPresentation` or `WaitPresentation(ctx, after)` for a newer
+snapshot. A bounded `HistoryRows(sequence, offset, count)` read uses the retained
+row offset of that presentation and fails on drift. None creates a live view.
+
+`Session.ReserveInput()` returns one exclusive handle. Release it on cancellation
+or user takeover. Interactive views can still attach, activate and resize while
+keyboard, pointer, clear and raw user writes are excluded. Send a semantic intent
+against the sequence actually observed. A changed presentation rejects the
+operation before writing. A successful write confirms delivery to the PTY only.
+On `ErrInputUncertain`, inspect the terminal and never automatically replay input.
+Applications own authorization, one-use observations and disclosure policy.

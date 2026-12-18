@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -218,6 +219,7 @@ func clonePresentation(in SemanticPresentation) SemanticPresentation {
 // diagnostics. Live delivery receives the exact value returned by the actor.
 type PresentationStore struct {
 	mu                  sync.Mutex
+	changed             chan struct{}
 	latest              SemanticPresentation
 	encodedSequence     uint64
 	encodedPresentation []byte
@@ -235,6 +237,7 @@ func (s *PresentationStore) Publish(p SemanticPresentation) error {
 		return errSessionClosed
 	}
 	s.latest = clonePresentation(p)
+	s.signalLocked()
 	if s.encodedSequence != p.Sequence {
 		s.encodedSequence = 0
 		s.encodedPresentation = nil
@@ -251,7 +254,49 @@ func (s *PresentationStore) Latest() (SemanticPresentation, bool) {
 	return clonePresentation(s.latest), true
 }
 
-func (s *PresentationStore) Close() { s.mu.Lock(); s.closed = true; s.mu.Unlock() }
+func (s *PresentationStore) Close() { s.mu.Lock(); s.closed = true; s.signalLocked(); s.mu.Unlock() }
+func (s *PresentationStore) signalLocked() {
+	if s.changed != nil {
+		close(s.changed)
+		s.changed = nil
+	}
+}
+
+// WaitPresentation returns the latest snapshot newer than after. Detached
+// readers do not retain queued frames or participate in geometry arbitration.
+func (s *Session) WaitPresentation(ctx context.Context, after uint64) (SemanticPresentation, error) {
+	s.mu.RLock()
+	store := s.presentationStore
+	s.mu.RUnlock()
+	if store == nil {
+		return SemanticPresentation{}, errSessionClosed
+	}
+	for {
+		if err := ctx.Err(); err != nil {
+			return SemanticPresentation{}, err
+		}
+		store.mu.Lock()
+		if store.closed {
+			store.mu.Unlock()
+			return SemanticPresentation{}, errSessionClosed
+		}
+		if store.latest.Sequence > after {
+			p := clonePresentation(store.latest)
+			store.mu.Unlock()
+			return p, nil
+		}
+		if store.changed == nil {
+			store.changed = make(chan struct{})
+		}
+		ch := store.changed
+		store.mu.Unlock()
+		select {
+		case <-ctx.Done():
+			return SemanticPresentation{}, ctx.Err()
+		case <-ch:
+		}
+	}
+}
 
 // Encode returns the immutable wire representation for a published
 // Presentation. Multiple live attachments share one encoding operation while
