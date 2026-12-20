@@ -20,6 +20,25 @@ type InputReservation struct{ session *Session }
 func (s *Session) ReserveInput() (*InputReservation, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.reserveInputLocked()
+}
+
+// ReserveInputFrom transfers input only if the expected controller (including
+// attachment, transport generation and epoch) and application are still current.
+// A session with no attached controller must match its detached epoch as well.
+func (s *Session) ReserveInputFrom(expected ControllerState, app TerminalApplicationInfo) (*InputReservation, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.controllerState != expected {
+		return nil, ErrControllerEpoch
+	}
+	if normalizeExecutionContextInfo(s.executionContext).Application != app {
+		return nil, ErrPresentationChanged
+	}
+	return s.reserveInputLocked()
+}
+
+func (s *Session) reserveInputLocked() (*InputReservation, error) {
 	if s.closed || !s.isActive || s.semanticActor == nil || s.PTY == nil {
 		return nil, errSessionClosed
 	}

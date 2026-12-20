@@ -74,3 +74,26 @@ func TestReservedInput(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestConditionalReservation(t *testing.T) {
+	s := &Session{isActive: true, PTY: &os.File{}, semanticActor: &SessionActor{}}
+	prev := ControllerState{AttachmentID: "a", PrincipalID: "p", TransportGeneration: 1, Epoch: 1}
+	s.controllerState = prev
+	app := s.ToSessionInfo().ExecutionContext.Application
+	next := ControllerState{AttachmentID: "b", PrincipalID: "p", TransportGeneration: 2, Epoch: 2}
+	s.controllerState = next
+	if _, err := s.ReserveInputFrom(prev, app); !errors.Is(err, ErrControllerEpoch) {
+		t.Fatal(err)
+	}
+	if _, err := s.ReserveInputFrom(next, TerminalApplicationInfo{Identity: "old"}); !errors.Is(err, ErrPresentationChanged) {
+		t.Fatal(err)
+	}
+	r, err := s.ReserveInputFrom(next, app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Release()
+	if _, err := s.ReserveInputFrom(next, app); !errors.Is(err, ErrInputReserved) {
+		t.Fatal(err)
+	}
+}

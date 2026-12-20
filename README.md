@@ -63,9 +63,11 @@ Key contracts:
 Install the released packages:
 
 ```bash
-go get github.com/floegence/floeterm/terminal-go@v0.29.0
-npm install @floegence/floeterm-terminal-web@0.29.0
+go get github.com/floegence/floeterm/terminal-go@v0.30.0
+npm install @floegence/floeterm-terminal-web@0.30.0
 ```
+
+For interactive handoff, `Session.ReserveInputFrom` checks the expected controller and foreground application under the input lock. Drain the originating input stream first. A mismatch leaves control untouched.
 
 ## Browser Integration
 
