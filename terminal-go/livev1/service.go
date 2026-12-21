@@ -2,7 +2,6 @@ package livev1
 
 import (
 	"context"
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -282,17 +281,6 @@ func (s *Service) Serve(parent context.Context, stream io.ReadWriteCloser) error
 				if err := backend.WriteWheel(ctx, attachment, wheel); err != nil {
 					return err
 				}
-			}
-		case FrameCompositionStart:
-			backend, ok := s.backend.(interface {
-				BeginComposition(context.Context, Attach) error
-			})
-			if !ok || len(frame.Payload) != 8 || binary.BigEndian.Uint64(frame.Payload) <= lastInputSequence {
-				return s.protocolFailureLocked(stream, &writeMu, ErrorCodeProtocolViolation, "invalid composition start", ErrProtocolViolation)
-			}
-			lastInputSequence = binary.BigEndian.Uint64(frame.Payload)
-			if err := backend.BeginComposition(ctx, attachment); err != nil {
-				return s.protocolFailureLocked(stream, &writeMu, ErrorCodeInternal, "terminal composition failed", err)
 			}
 		case FrameInput:
 			input, decodeErr := DecodeInput(frame)

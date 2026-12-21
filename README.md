@@ -63,11 +63,11 @@ Key contracts:
 Install the released packages:
 
 ```bash
-go get github.com/floegence/floeterm/terminal-go@v0.32.0
-npm install @floegence/floeterm-terminal-web@0.32.0
+go get github.com/floegence/floeterm/terminal-go@v0.33.0
+npm install @floegence/floeterm-terminal-web@0.33.0
 ```
 
-For cooperative typing, use `Session.ReserveCooperativeInput`. Keep the observed presentation sequence and `State().Revision` together. A human edit, including IME preedit or input without echo, invalidates earlier writes. Views remain usable. Only a verified local prompt after submission or explicit `Continue` for the current edit and controller releases protection. Never replay an uncertain write. Call `beginComposition` on the live transport before committing text. The ordered composition-start frame (0x0b) carries just its big-endian uint64 input sequence.
+Use `Session.ShareInput` for a revocable writer alongside attached views. Send each complete intent once against an observed sequence. Later output or typing can change the screen without blocking the writer. Both sources use the same PTY and may edit the same line. Observe again after writing, never replay uncertain input, and release the writer when sharing ends. IME preedit stays local.
 
 For interactive handoff, `Session.ReserveInputFrom` checks the expected controller and foreground application under the input lock. Drain the originating input stream first. A mismatch leaves control untouched.
 

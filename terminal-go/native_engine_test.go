@@ -883,15 +883,11 @@ func TestCooperativeInputNativePTY(t *testing.T) {
 		}
 	}
 	seq := wait("READY")
-	r, err := s.ReserveCooperativeInput(s.ToSessionInfo().ExecutionContext.Application, nil)
+	r, err := s.ShareInput()
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer r.Release()
-	before, err := r.State()
-	if err != nil {
-		t.Fatal(err)
-	}
 	if err = s.AttachSemanticView("a", "local", 1); err != nil {
 		t.Fatal(err)
 	}
@@ -899,26 +895,12 @@ func TestCooperativeInputNativePTY(t *testing.T) {
 		t.Fatalf("human typing while sharing: %v", err)
 	}
 	intent := SemanticInput{Kind: "text", Text: "agent"}
-	if err = r.Send(ctx, seq, before.Revision, intent, true); err != ErrUserInputActive {
-		t.Fatal(err)
+	if err = r.Send(ctx, seq, intent, true); err != nil {
+		t.Fatal("shared PTY refused a write during human input:", err)
 	}
-	if err = s.Interact("a", "local", 1, s.Controller().Epoch, []byte{13}); err != nil {
-		t.Fatal(err)
-	}
-	seq = wait("FIRST-human")
-	blocked, _ := r.State()
-	if !blocked.Protected {
-		t.Fatal("unverified prompt released the keyboard")
-	}
-	if err = r.Continue(blocked.Revision, s.Controller()); err != nil {
-		t.Fatal(err)
-	}
-	if err = r.Send(ctx, seq, before.Revision, intent, true); err != ErrPresentationChanged {
-		t.Fatal(err)
-	}
-	next, _ := r.State()
-	if err = r.Send(ctx, seq, next.Revision, intent, true); err != nil {
-		t.Fatal(err)
+	wait("FIRST-humanagent")
+	if err = r.Send(ctx, seq, intent, true); err != nil {
+		t.Fatal("output invalidated a shared writer:", err)
 	}
 	wait("SECOND-agent")
 }

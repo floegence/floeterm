@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"os"
-	"strings"
 	"testing"
 )
 
@@ -99,86 +98,42 @@ func TestConditionalReservation(t *testing.T) {
 	}
 }
 
-func TestCooperativeInputBoundaries(t *testing.T) {
-	store := NewPresentationStore(1)
-	actor, _ := NewSessionActor(&fakeSemanticEngine{}, 80, 24, store)
-	nonce := strings.Repeat("a", 64)
-	s := &Session{config: newSessionConfig(ManagerConfig{Logger: NopLogger{}}), isActive: true, PTY: &os.File{}, semanticActor: actor, presentationStore: store, executionContext: newLocalExecutionContext("/"), shellLifecycleAuthState: shellLifecycleAuthAuthenticated, shellLifecycleNonce: nonce, writePTY: func(data []byte) (int, error) { return len(data), nil }}
+func TestSharedInputLifetime(t *testing.T) {
+	actor, _ := NewSessionActor(&fakeSemanticEngine{}, 80, 24, NewPresentationStore(1))
 	if err := actor.PublishInitialPresentation(); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AttachSemanticView("v", "local", 1); err != nil {
-		t.Fatal(err)
-	}
-	control := s.EnsureSemanticController("v", "local", 1)
-	app := s.ToSessionInfo().ExecutionContext.Application
-	owner, err := s.ReserveCooperativeInput(app, &control)
+	var writes []string
+	s := &Session{isActive: true, PTY: &os.File{}, semanticActor: actor, writePTY: func(b []byte) (int, error) { writes = append(writes, string(b)); return len(b), nil }}
+	r, err := s.ShareInput()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.ReserveInput(); err != ErrInputReserved {
+	if _, err = s.ReserveInput(); err != ErrInputReserved {
 		t.Fatal(err)
 	}
-	if err = s.BeginComposition("v", "local", 2); err != ErrControllerTransport {
+	if err = s.WriteData("raw"); err != ErrInputReserved {
 		t.Fatal(err)
 	}
-	old, _ := owner.State()
-	if err = s.BeginComposition("v", "local", 1); err != nil {
+	if _, err = actor.ApplyPTYOutput([]byte("streaming")); err != nil {
 		t.Fatal(err)
 	}
-	select {
-	case <-old.Changed:
-	default:
-		t.Fatal("composition did not invalidate input")
-	}
-	preedit, _ := owner.State()
-	key := SemanticInput{Kind: "key", Action: "press", Code: "Enter", Text: "\r"}
-	if err = owner.Send(t.Context(), 1, old.Revision, key, false); err != ErrUserInputActive {
-		t.Fatal(err)
-	}
-	human := func(input SemanticInput) {
-		t.Helper()
-		if err := s.InteractSemantic("v", "local", 1, control.Epoch, input); err != nil {
+	intent := SemanticInput{Kind: "text", Text: "test"}
+	for _, seq := range []uint64{0, 3} {
+		if err = r.Send(t.Context(), seq, intent, false); err != ErrPresentationChanged {
 			t.Fatal(err)
 		}
 	}
-	human(SemanticInput{Kind: "paste", Data: []byte("a\nb\n")})
-	if err = owner.Continue(preedit.Revision, control); err != ErrPresentationChanged {
+	if err = r.Send(t.Context(), 1, intent, false); err != nil {
 		t.Fatal(err)
 	}
-	prompt := []byte("\x1b]633;P;FloetermLifecycle=v1;nonce=" + nonce + ";event=prompt_ready\x07")
-	s.checkShellIntegrationChange(prompt)
-	if state, err := owner.State(); err != nil || !state.Protected {
-		t.Fatal("paste auto-submitted")
-	}
-	human(key)
-	s.checkShellIntegrationChange([]byte("\x1b]133;A\x07"))
-	if state, err := owner.State(); err != nil || !state.Protected {
-		t.Fatal("unauthenticated prompt released protection")
-	}
-	human(SemanticInput{Kind: "text", Text: "new edit"})
-	s.checkShellIntegrationChange(prompt)
-	if state, err := owner.State(); err != nil || !state.Protected {
-		t.Fatal("late prompt released a newer edit")
-	}
-	human(key)
-	s.checkShellIntegrationChange(prompt)
-	fresh, err := owner.State()
-	if err != nil || fresh.Protected {
-		t.Fatal(fresh, err)
-	}
-	if err = owner.Send(t.Context(), 1, old.Revision, key, false); err != ErrPresentationChanged {
+	r.Release()
+	next, err := s.ShareInput()
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err = owner.Send(t.Context(), 1, fresh.Revision, key, false); err != nil {
-		t.Fatal(err)
-	}
-	s.executionContext.Application = TerminalApplicationInfo{Kind: TerminalApplicationInteractiveApp, Identity: "new"}
-	if err = owner.Send(t.Context(), 1, fresh.Revision, key, false); err != ErrPresentationChanged {
-		t.Fatal(err)
-	}
-	owner.Release()
-	if err = owner.Send(t.Context(), 1, fresh.Revision, key, false); err != ErrInputReserved {
-		t.Fatal(err)
+	defer next.Release()
+	if err = r.Send(t.Context(), 2, intent, false); err != ErrInputReserved || len(writes) != 1 {
+		t.Fatalf("released writer: %v, writes: %q", err, writes)
 	}
 }

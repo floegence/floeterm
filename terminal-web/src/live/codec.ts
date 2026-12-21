@@ -18,7 +18,6 @@ export enum TerminalLiveFrameType {
   Interact = 0x08,
   Wheel = 0x09,
   Pointer = 0x0a,
-  CompositionStart = 0x0b,
   Attached = 0x81,
   ResizeApplied = 0x83,
   SessionClosed = 0x84,
@@ -160,12 +159,6 @@ const frame = (type: TerminalLiveFrameType, payload: Uint8Array): Uint8Array => 
   view.setUint32(4, payload.byteLength, false);
   out.set(payload, FRAME_HEADER_BYTES);
   return out;
-};
-
-export const encodeCompositionStart = (sequence: bigint): Uint8Array => {
-  const payload = new Uint8Array(8);
-  new DataView(payload.buffer).setBigUint64(0, sequence, false);
-  return frame(TerminalLiveFrameType.CompositionStart, payload);
 };
 
 export class TerminalLiveDecoder {

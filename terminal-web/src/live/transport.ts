@@ -170,7 +170,6 @@ export type SemanticTerminalLiveTransport = Readonly<{
   sendInputIntent(sessionId: TerminalID, input: TerminalKeyInputIntent): Promise<void>;
   sendWheel?(sessionId: TerminalID, wheel: WheelIntent): Promise<void>;
   sendPointer?(sessionId: TerminalID, pointer: PointerIntent): Promise<void>;
-  beginComposition(sessionId: TerminalID): Promise<void>;
   sendPaste(sessionId: TerminalID, input: string): Promise<void>;
   interactInput(sessionId: TerminalID, cols: number, rows: number, input: string): Promise<void>;
   interactInputIntent(
@@ -380,13 +379,6 @@ export const createSemanticTerminalLiveTransport = (
     sendPointer: async (sessionId, pointer) => {
       const entry = entries.get(sessionId);
       if (entry && isCurrentGeneration(sessionId, entry.generation)) await entry.connection.sendPointer?.(pointer);
-    },
-    beginComposition: async (sessionId) => {
-      const entry = entries.get(sessionId);
-      if (!entry || !isCurrentGeneration(sessionId, entry.generation)) {
-        throw new Error('terminal live session is not attached');
-      }
-      await entry.connection.beginComposition();
     },
     sendPaste: async (sessionId, input) => {
       const entry = entries.get(sessionId);

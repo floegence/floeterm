@@ -13,11 +13,23 @@ var (
 	ErrInputUncertain      = errors.New("terminal input may have been partially delivered")
 )
 
-// InputReservation grants exclusive input without registering a view or changing geometry.
+// InputReservation grants one external writer input without registering a view or changing geometry.
 // A released reservation can never become current again.
 type InputReservation struct {
-	session     *Session
-	cooperative bool
+	session *Session
+	shared  bool
+}
+
+// ShareInput admits one revocable writer alongside authorized attached views.
+// A write uses current terminal modes even if output or human input advanced.
+func (s *Session) ShareInput() (*InputReservation, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, err := s.reserveInputLocked()
+	if err == nil {
+		r.shared = true
+	}
+	return r, err
 }
 
 func (s *Session) ReserveInput() (*InputReservation, error) {
@@ -61,19 +73,12 @@ func (r *InputReservation) Release() {
 	defer s.mu.Unlock()
 	if s.inputOwner == r {
 		s.inputOwner = nil
-		if r.cooperative {
-			s.inputChangedLocked()
-		}
 	}
 }
 
-// Send encodes one intent (and optionally Enter after text) against the exact
-// observed actor state. ErrInputUncertain must never trigger automatic replay.
+// Send encodes one intent (and optionally Enter after text) under the PTY lock.
+// Exclusive writers require the exact frame. ErrInputUncertain must never trigger automatic replay.
 func (r *InputReservation) Send(ctx context.Context, sequence uint64, input SemanticInput, submit bool) error {
-	return r.send(ctx, sequence, input, submit, nil)
-}
-
-func (r *InputReservation) send(ctx context.Context, sequence uint64, input SemanticInput, submit bool, check func(*Session) error) error {
 	if r == nil || r.session == nil {
 		return ErrInputReserved
 	}
@@ -89,11 +94,6 @@ func (r *InputReservation) send(ctx context.Context, sequence uint64, input Sema
 	if s.inputOwner != r {
 		return ErrInputReserved
 	}
-	if check != nil {
-		if err := check(s); err != nil {
-			return err
-		}
-	}
 	a := s.semanticActor
 	if s.closed || !s.isActive || s.PTY == nil || a == nil {
 		return errSessionClosed
@@ -101,7 +101,7 @@ func (r *InputReservation) send(ctx context.Context, sequence uint64, input Sema
 	// PTY output can already have advanced the actor before Session is notified.
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if sequence == 0 || sequence != a.sequence {
+	if sequence == 0 || sequence > a.sequence || (!r.shared && sequence != a.sequence) {
 		return ErrPresentationChanged
 	}
 	data, err := a.engine.EncodeInput(input)

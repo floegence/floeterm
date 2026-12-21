@@ -10,7 +10,6 @@ import (
 )
 
 type semanticBackend struct {
-	composition           bool
 	subscriber            Subscriber
 	inputs                []Input
 	intents               []InputIntent
@@ -25,10 +24,6 @@ func (b *semanticBackend) Attach(_ context.Context, _ Attach, subscriber Subscri
 	return Attached{PresentationSequence: 1, GeometryGeneration: 1, ControllerEpoch: 1, Cols: 80, Rows: 24, IsController: true}, func() {}, nil
 }
 
-func (b *semanticBackend) BeginComposition(context.Context, Attach) error {
-	b.composition = true
-	return nil
-}
 func (b *semanticBackend) WriteInput(_ context.Context, _ Attach, input Input) error {
 	b.inputs = append(b.inputs, input)
 	return nil
@@ -152,10 +147,8 @@ func TestServiceAdmitsOrderedTextAndStructuredInputOnOneSequence(t *testing.T) {
 	if _, err := ReadFrame(client); err != nil {
 		t.Fatal(err)
 	}
-	composition, _ := EncodeFrame(Frame{Type: FrameCompositionStart, Payload: []byte{0, 0, 0, 0, 0, 0, 0, 1}})
-	_, _ = client.Write(composition)
-	textInput, _ := EncodeInput(Input{Sequence: 2, Data: []byte("x")})
-	intentInput, _ := EncodeInputIntent(InputIntent{Sequence: 3, Code: "Enter", Action: KeyActionPress})
+	textInput, _ := EncodeInput(Input{Sequence: 1, Data: []byte("x")})
+	intentInput, _ := EncodeInputIntent(InputIntent{Sequence: 2, Code: "Enter", Action: KeyActionPress})
 	_, _ = client.Write(textInput)
 	_, _ = client.Write(intentInput)
 	detach, _ := EncodeFrame(Frame{Type: FrameDetach})
@@ -168,7 +161,7 @@ func TestServiceAdmitsOrderedTextAndStructuredInputOnOneSequence(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("service did not stop")
 	}
-	if !backend.composition || len(backend.inputs) != 1 || string(backend.inputs[0].Data) != "x" || len(backend.intents) != 1 || backend.intents[0].Code != "Enter" {
+	if len(backend.inputs) != 1 || string(backend.inputs[0].Data) != "x" || len(backend.intents) != 1 || backend.intents[0].Code != "Enter" {
 		t.Fatalf("text=%+v intents=%+v", backend.inputs, backend.intents)
 	}
 }

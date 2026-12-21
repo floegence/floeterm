@@ -29,17 +29,16 @@ var (
 type FrameType uint8
 
 const (
-	FrameAttach           FrameType = 0x01
-	FrameInput            FrameType = 0x02
-	FrameResize           FrameType = 0x03
-	FrameDetach           FrameType = 0x04
-	FrameInputIntent      FrameType = 0x05
-	FrameActivate         FrameType = 0x06
-	FramePaste            FrameType = 0x07
-	FrameInteract         FrameType = 0x08
-	FrameWheel            FrameType = 0x09
-	FramePointer          FrameType = 0x0a
-	FrameCompositionStart FrameType = 0x0b
+	FrameAttach      FrameType = 0x01
+	FrameInput       FrameType = 0x02
+	FrameResize      FrameType = 0x03
+	FrameDetach      FrameType = 0x04
+	FrameInputIntent FrameType = 0x05
+	FrameActivate    FrameType = 0x06
+	FramePaste       FrameType = 0x07
+	FrameInteract    FrameType = 0x08
+	FrameWheel       FrameType = 0x09
+	FramePointer     FrameType = 0x0a
 
 	FrameAttached           FrameType = 0x81
 	FrameResizeApplied      FrameType = 0x83
@@ -198,7 +197,7 @@ type ProtocolError struct {
 
 func validFrameType(frameType FrameType) bool {
 	switch frameType {
-	case FrameAttach, FrameInput, FrameResize, FrameDetach, FrameInputIntent, FrameActivate, FramePaste, FrameInteract, FrameWheel, FramePointer, FrameCompositionStart,
+	case FrameAttach, FrameInput, FrameResize, FrameDetach, FrameInputIntent, FrameActivate, FramePaste, FrameInteract, FrameWheel, FramePointer,
 		FrameAttached, FrameResizeApplied, FrameSessionClosed, FrameGeometryChanged, FramePresentation,
 		FrameActivated, FrameControllerChanged, FrameActivationRejected, FrameError:
 		return true

@@ -119,7 +119,7 @@ func (s *Session) ClearSemanticScreen(attachmentID, principalID string, generati
 		return SemanticPresentation{}, err
 	}
 	s.mu.Lock()
-	if s.inputOwner != nil && !s.inputOwner.cooperative {
+	if s.inputOwner != nil && !s.inputOwner.shared {
 		s.mu.Unlock()
 		s.endPTYResize()
 		return SemanticPresentation{}, ErrInputReserved
@@ -457,7 +457,7 @@ func (s *Session) semanticInteractionStateLocked(
 	principalID string,
 	transportGeneration uint64,
 ) (ControllerState, error) {
-	if s.inputOwner != nil && !s.inputOwner.cooperative {
+	if s.inputOwner != nil && !s.inputOwner.shared {
 		return ControllerState{}, ErrInputReserved
 	}
 	if s.closed || !s.isActive || s.PTY == nil {
@@ -524,7 +524,7 @@ func (s *Session) InteractSemantic(attachmentID, principalID string, transportGe
 }
 
 func (s *Session) applySemanticInputLocked(input SemanticInput) (bool, error) {
-	if s.inputOwner != nil && !s.inputOwner.cooperative {
+	if s.inputOwner != nil && !s.inputOwner.shared {
 		return false, ErrInputReserved
 	}
 	write := s.writePTY
@@ -534,9 +534,7 @@ func (s *Session) applySemanticInputLocked(input SemanticInput) (bool, error) {
 	inputCommitted := false
 	if s.semanticActor != nil {
 		err := s.semanticActor.Input(input, func(encoded []byte) error {
-			writeErr := writeTerminalInput(write, encoded)
-			s.recordUserInputLocked(input, writeErr == nil)
-			if writeErr != nil {
+			if writeErr := writeTerminalInput(write, encoded); writeErr != nil {
 				return writeErr
 			}
 			inputCommitted = true

@@ -17,7 +17,6 @@ import {
   encodeActivate,
   encodeInput,
   encodeInputIntent,
-  encodeCompositionStart,
   encodeWheel,
   encodePointer,
   type PointerIntent,
@@ -115,7 +114,6 @@ export type TerminalLiveConnection = Readonly<{
   sendInputIntent(intent: Omit<InputIntent, 'sequence'>): Promise<void>;
   sendWheel?(wheel: WheelIntent): Promise<void>;
   sendPointer?(pointer: PointerIntent): Promise<void>;
-  beginComposition(): Promise<void>;
   sendPaste(data: Uint8Array): Promise<void>;
   interactInput(cols: number, rows: number, data: Uint8Array): Promise<void>;
   interactInputIntent(cols: number, rows: number, intent: Omit<InputIntent, 'sequence'>): Promise<void>;
@@ -279,12 +277,6 @@ class TerminalLiveConnectionImpl implements TerminalLiveConnection {
       if (!this.closed && this.controllerState.isController && this.controllerState.epoch === intent.controllerEpoch && this.wheelGeneration === intent.generation) await this.stream.write(encoded);
     }); }
     finally { this.wheelWrites--; }
-  }
-
-  async beginComposition(): Promise<void> {
-    if (this.closed) throw new Error('terminal live connection is closed');
-    const frame = encodeCompositionStart(++this.inputSequence);
-    await this.enqueueWrite(() => this.stream.write(frame));
   }
 
   async sendPaste(data: Uint8Array): Promise<void> {
