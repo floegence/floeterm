@@ -39,6 +39,7 @@ export {
   encodeResize,
   encodeResizeApplied,
 } from '../live/codec.js';
+export { TERMINAL_SIZE_LIMITS, TerminalSizeError, clampTerminalSize } from '../live/size.js';
 export { createSemanticTerminalLiveTransport } from '../live/transport.js';
 export type {
   ConnectTerminalLiveOptions,

@@ -10,13 +10,19 @@ interaction.
 ## Install
 
 ```bash
-npm install @floegence/floeterm-terminal-web@0.30.0
+npm install @floegence/floeterm-terminal-web@0.31.0
 ```
 
 `WheelRouter` routes one vertical gesture to either view-local history or the live
 application. Pass the renderer's `getGridClientRect()` and a history row callback to `WheelRouter.route` so both destinations use the same signed fractional motion. A stroke is bounded to eight 32-step application packets; the live connection checks ownership before writing. `bindApplicationPointer` forwards primary mouse presses, drags and releases only with explicit `pointerReporting`; Shift preserves local selection. A live frame advertises `wheelGeneration` only while mouse reporting
 or alternate scroll is active. Wheel frames carry the observed generation and
 controller epoch, do not activate a view, and are never replayed on reconnect.
+
+## Live grids
+
+Use `clampTerminalSize(width / cellWidth, height / cellHeight)` from `./live` for measured viewports.
+`TERMINAL_SIZE_LIMITS` defines inclusive bounds (20–500 columns, 5–200 rows). The client rejects invalid requests with
+`TerminalSizeError` before replacing a connection or writing input. Server error code 10 identifies invalid live geometry.
 
 ## Exports
 

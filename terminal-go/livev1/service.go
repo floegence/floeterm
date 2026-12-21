@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"sync"
+
+	terminal "github.com/floegence/floeterm/terminal-go"
 )
 
 const (
@@ -20,6 +22,7 @@ const (
 	ErrorCodeControllerEpoch     uint16 = 7
 	ErrorCodeControllerTransport uint16 = 8
 	ErrorCodeControllerPrincipal uint16 = 9
+	ErrorCodeInvalidSize         uint16 = 10
 )
 
 var (
@@ -550,6 +553,9 @@ func (s *Service) protocolFailure(stream io.Writer, code uint16, message string,
 }
 
 func (s *Service) protocolFailureLocked(stream io.Writer, mu *sync.Mutex, code uint16, message string, cause error) error {
+	if errors.Is(cause, terminal.ErrInvalidTerminalSize) {
+		code, message = ErrorCodeInvalidSize, "invalid terminal size"
+	}
 	encoded, err := EncodeProtocolError(ProtocolError{Code: code, Message: message})
 	if err == nil {
 		if mu != nil {

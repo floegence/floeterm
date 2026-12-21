@@ -1,3 +1,4 @@
+import { assertTerminalSize } from './size.js';
 import {
   MAX_INPUT_BYTES,
   MAX_PASTE_BYTES,
@@ -42,6 +43,7 @@ export enum TerminalLiveErrorCode {
   ControllerEpoch = 7,
   ControllerTransport = 8,
   ControllerPrincipal = 9,
+  InvalidSize = 10,
 }
 
 export class TerminalLiveServerError extends Error {
@@ -306,6 +308,7 @@ class TerminalLiveConnectionImpl implements TerminalLiveConnection {
   }
 
   async interactInput(cols: number, rows: number, data: Uint8Array): Promise<void> {
+    assertTerminalSize(cols, rows);
     if (this.closed) throw new Error('terminal live connection is closed');
     if (data.byteLength === 0) return;
     if (data.byteLength > MAX_QUEUED_INPUT_BYTES || this.queuedInputBytes + data.byteLength > MAX_QUEUED_INPUT_BYTES) {
@@ -334,6 +337,7 @@ class TerminalLiveConnectionImpl implements TerminalLiveConnection {
     rows: number,
     intent: Omit<InputIntent, 'sequence'>,
   ): Promise<void> {
+    assertTerminalSize(cols, rows);
     if (this.closed) throw new Error('terminal live connection is closed');
     const queuedBytes = new TextEncoder().encode(intent.code + intent.text).byteLength;
     if (queuedBytes === 0 || queuedBytes > MAX_INPUT_BYTES || this.queuedInputBytes + queuedBytes > MAX_QUEUED_INPUT_BYTES) {
@@ -352,6 +356,7 @@ class TerminalLiveConnectionImpl implements TerminalLiveConnection {
   }
 
   async interactPaste(cols: number, rows: number, data: Uint8Array): Promise<void> {
+    assertTerminalSize(cols, rows);
     if (this.closed) throw new Error('terminal live connection is closed');
     if (data.byteLength === 0) return;
     if (data.byteLength > MAX_PASTE_BYTES || this.queuedInputBytes + data.byteLength > MAX_QUEUED_INPUT_BYTES) {
@@ -381,6 +386,7 @@ class TerminalLiveConnectionImpl implements TerminalLiveConnection {
   }
 
   async resizeWithEffectiveGeometry(cols: number, rows: number): Promise<TerminalLiveResizeResult> {
+    assertTerminalSize(cols, rows);
     if (this.closed) throw new Error('terminal live connection is closed');
     this.resizeSequence += 1n;
     const sequence = this.resizeSequence;
@@ -397,6 +403,7 @@ class TerminalLiveConnectionImpl implements TerminalLiveConnection {
   }
 
   async activateWithEffectiveGeometry(cols: number, rows: number): Promise<TerminalLiveActivationResult> {
+    assertTerminalSize(cols, rows);
     if (this.closed) throw new Error('terminal live connection is closed');
     return await new Promise<TerminalLiveActivationResult>((resolve, reject) => {
       const waiter = { requested: { cols, rows }, epochRetries: 0, resolve, reject };
@@ -610,6 +617,7 @@ class TerminalLiveConnectionImpl implements TerminalLiveConnection {
 export const connectTerminalLive = async (options: ConnectTerminalLiveOptions): Promise<TerminalLiveConnection> => {
   let stream: TerminalByteStream | null = null;
   try {
+    assertTerminalSize(options.attach.cols, options.attach.rows);
     stream = await options.openStream(StreamKind, options.signal ? { signal: options.signal } : undefined);
     await stream.write(encodeAttach({
       sessionId: options.attach.sessionId,

@@ -3,6 +3,7 @@
 package livev1
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,6 +13,37 @@ import (
 
 	terminal "github.com/floegence/floeterm/terminal-go"
 )
+
+func TestInvalidSizePreservesCurrentAttachment(t *testing.T) {
+	manager := terminal.NewManager(terminal.ManagerConfig{Logger: terminal.NopLogger{}})
+	t.Cleanup(manager.Cleanup)
+	session, err := manager.CreateSession("bounds", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	backend := NewManagerBackend(manager, ManagerBackendOptions{Activate: func(context.Context, string, int, int) error { return nil }})
+	request := Attach{SessionID: session.ID, ConnectionID: "active", AttachGeneration: 1, Cols: 20, Rows: 5}
+	_, detach, err := backend.Attach(context.Background(), request, Subscriber{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer detach()
+	initial := session.Controller()
+	request.AttachGeneration++
+	for _, size := range [][2]uint32{{19, 5}, {20, 4}, {501, 200}, {500, 201}} {
+		request.Cols, request.Rows = size[0], size[1]
+		_, _, err := backend.Attach(context.Background(), request, Subscriber{})
+		if !errors.Is(err, terminal.ErrInvalidTerminalSize) || session.Controller() != initial {
+			t.Fatalf("invalid replacement %v: controller=%v err=%v", size, session.Controller(), err)
+		}
+		var wire bytes.Buffer
+		_ = NewService(backend).protocolFailure(&wire, ErrorCodeInternal, "attach failed", err)
+		expected, _ := EncodeProtocolError(ProtocolError{Code: ErrorCodeInvalidSize, Message: "invalid terminal size"})
+		if !bytes.Equal(wire.Bytes(), expected) {
+			t.Fatalf("wrong size failure for %v", size)
+		}
+	}
+}
 
 func TestManagerBackendRegistersLiveConnectionBeforeActivation(t *testing.T) {
 	manager := terminal.NewManager(terminal.ManagerConfig{Logger: terminal.NopLogger{}})

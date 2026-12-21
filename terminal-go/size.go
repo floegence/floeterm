@@ -1,36 +1,43 @@
 package terminal
 
-import "fmt"
-
-const (
-	minTerminalCols = 20
-	minTerminalRows = 5
-	maxTerminalCols = 500
-	maxTerminalRows = 200
+import (
+	"errors"
+	"fmt"
 )
 
-func validateTerminalSize(cols, rows int) error {
-	if cols < minTerminalCols || cols > maxTerminalCols {
-		return fmt.Errorf("invalid cols: %d", cols)
+// ErrInvalidTerminalSize identifies requests outside the inclusive live PTY bounds.
+var ErrInvalidTerminalSize = errors.New("invalid terminal size")
+
+const (
+	MinTerminalCols = 20
+	MinTerminalRows = 5
+	MaxTerminalCols = 500
+	MaxTerminalRows = 200
+)
+
+// ValidateTerminalSize checks the requested live grid before acquiring a controller.
+func ValidateTerminalSize(cols, rows int) error {
+	if cols < MinTerminalCols || cols > MaxTerminalCols {
+		return fmt.Errorf("%w: cols=%d", ErrInvalidTerminalSize, cols)
 	}
-	if rows < minTerminalRows || rows > maxTerminalRows {
-		return fmt.Errorf("invalid rows: %d", rows)
+	if rows < MinTerminalRows || rows > MaxTerminalRows {
+		return fmt.Errorf("%w: rows=%d", ErrInvalidTerminalSize, rows)
 	}
 	return nil
 }
 
 func clampTerminalSize(cols, rows int) (int, int) {
-	if cols < minTerminalCols {
-		cols = minTerminalCols
+	if cols < MinTerminalCols {
+		cols = MinTerminalCols
 	}
-	if rows < minTerminalRows {
-		rows = minTerminalRows
+	if rows < MinTerminalRows {
+		rows = MinTerminalRows
 	}
-	if cols > maxTerminalCols {
-		cols = maxTerminalCols
+	if cols > MaxTerminalCols {
+		cols = MaxTerminalCols
 	}
-	if rows > maxTerminalRows {
-		rows = maxTerminalRows
+	if rows > MaxTerminalRows {
+		rows = MaxTerminalRows
 	}
 	return cols, rows
 }

@@ -50,6 +50,9 @@ func (b *ManagerBackend) Attach(ctx context.Context, request Attach, subscriber 
 	if b.activate == nil {
 		return Attached{}, nil, ErrActivationFailed
 	}
+	if err := terminal.ValidateTerminalSize(int(request.Cols), int(request.Rows)); err != nil {
+		return Attached{}, nil, err
+	}
 	principalID := "local"
 	if err := session.AttachSemanticView(request.ConnectionID, principalID, request.AttachGeneration); err != nil {
 		return Attached{}, nil, err

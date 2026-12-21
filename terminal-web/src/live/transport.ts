@@ -1,3 +1,4 @@
+import { assertTerminalSize } from './size.js';
 import {
   assembleHistoryViewport,
   assembleHistoryWindow,
@@ -264,6 +265,7 @@ export const createSemanticTerminalLiveTransport = (
     rows: number,
   ): Promise<TerminalLiveAttachResult> => {
     if (disposed) throw new Error('terminal live transport is disposed');
+    assertTerminalSize(cols, rows);
     closeEntry(sessionId, 'superseded');
     const generation = ++nextGeneration;
     activeGenerations.set(sessionId, generation);

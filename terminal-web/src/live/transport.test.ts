@@ -41,7 +41,7 @@ const attachHistoryTransport = async (
     openStream: async () => { const stream = new FakeStream(); streams.push(stream); return stream; },
     control: { semanticHistory },
   });
-  const attaching = bundle.transport.attachWithPresentation('session', 2, 1);
+  const attaching = bundle.transport.attachWithPresentation('session', 20, 5);
   await waitUntil(() => streams[0]?.writes.length === 1);
   streams[0]!.push(encodeAttached({
     presentationSequence: 1n, geometryGeneration: 1n, controllerEpoch: 1n,
@@ -100,7 +100,7 @@ describe('semantic terminal live transport', () => {
       openStream: async () => { const stream = new FakeStream(); streams.push(stream); return stream; },
       control: { semanticHistory, semanticHistoryBatch },
     });
-    const attaching = bundle.transport.attachWithPresentation('session', 2, 1);
+    const attaching = bundle.transport.attachWithPresentation('session', 20, 5);
     await waitUntil(() => streams[0]?.writes.length === 1);
     streams[0]!.push(encodeAttached({
       presentationSequence: 1n, geometryGeneration: 1n, controllerEpoch: 1n,
@@ -132,7 +132,7 @@ describe('semantic terminal live transport', () => {
       openStream: async () => { const stream = new FakeStream(); streams.push(stream); return stream; },
       control: { semanticHistory, semanticHistoryBatch },
     });
-    const attaching = bundle.transport.attachWithPresentation('session', 2, 1);
+    const attaching = bundle.transport.attachWithPresentation('session', 20, 5);
     await waitUntil(() => streams[0]?.writes.length === 1);
     streams[0]!.push(encodeAttached({
       presentationSequence: 1n, geometryGeneration: 1n, controllerEpoch: 1n,
@@ -156,7 +156,7 @@ describe('semantic terminal live transport', () => {
       openStream: async () => { const stream = new FakeStream(); streams.push(stream); return stream; },
       control: { semanticHistory, semanticHistoryBatch },
     });
-    const attaching = bundle.transport.attachWithPresentation('session', 2, 1);
+    const attaching = bundle.transport.attachWithPresentation('session', 20, 5);
     await waitUntil(() => streams[0]?.writes.length === 1);
     streams[0]!.push(encodeAttached({
       presentationSequence: 1n, geometryGeneration: 1n, controllerEpoch: 1n,
@@ -220,7 +220,7 @@ describe('semantic terminal live transport', () => {
       openStream: async () => { const stream = new FakeStream(); streams.push(stream); return stream; },
       control: { semanticHistory },
     });
-    const attaching = bundle.transport.attachWithPresentation('session', 2, 1);
+    const attaching = bundle.transport.attachWithPresentation('session', 20, 5);
     await waitUntil(() => streams[0]?.writes.length === 1);
     streams[0]!.push(encodeAttached({
       presentationSequence: 1n, geometryGeneration: 1n, controllerEpoch: 1n,
@@ -330,7 +330,7 @@ describe('semantic terminal live transport', () => {
     const reading = bundle.transport.semanticHistory('session', { direction: 'start', viewportRows: 1 });
     await waitUntil(() => semanticHistory.mock.calls.length === 1);
 
-    const replacing = bundle.transport.attachWithPresentation('session', 2, 1);
+    const replacing = bundle.transport.attachWithPresentation('session', 20, 5);
     await waitUntil(() => streams.length === 2 && streams[1]!.writes.length === 1);
     streams[1]!.push(encodeAttached({
       presentationSequence: 1n, geometryGeneration: 1n, controllerEpoch: 1n,
@@ -355,6 +355,15 @@ describe('semantic terminal live transport', () => {
     await waitUntil(() => streams.length === 1 && streams[0]!.writes.length === 1);
     streams[0]!.push(encodeAttached({ presentationSequence: 1n, geometryGeneration: 1n, controllerEpoch: 1n, cols: 80, rows: 24, isController: true }));
     await expect(attaching).resolves.toMatchObject({ runtimeAttachGeneration: 1, cols: 80, rows: 24 });
+    // Reject a bad replacement before superseding the working connection.
+    const invalid = bundle.transport.attachWithPresentation('session', 19, 24);
+    expect(streams).toHaveLength(1);
+    await expect(invalid).rejects.toMatchObject({ name: 'TerminalSizeError' });
+    await expect(bundle.transport.resize('session', 80, 4)).rejects.toMatchObject({ name: 'TerminalSizeError' });
+    await expect(bundle.transport.activate('session', 501, 24)).rejects.toMatchObject({ name: 'TerminalSizeError' });
+    await expect(bundle.transport.interactInput('session', 80, 201, 'x')).rejects.toMatchObject({ name: 'TerminalSizeError' });
+    await expect(bundle.transport.interactPaste('session', 19, 5, 'x')).rejects.toMatchObject({ name: 'TerminalSizeError' });
+    expect(streams[0]!.writes).toHaveLength(1);
     await bundle.transport.sendInput('session', '中');
     const frame = new TerminalLiveDecoder().push(streams[0]!.writes[1]!)[0]!;
     expect(new TextDecoder().decode(decodeInput(frame).data)).toBe('中');

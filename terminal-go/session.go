@@ -73,7 +73,7 @@ func (s *Session) startPTY(cols, rows int) error {
 }
 
 func (s *Session) startPTYContext(ctx context.Context, cols, rows int) error {
-	if err := validateTerminalSize(cols, rows); err != nil {
+	if err := ValidateTerminalSize(cols, rows); err != nil {
 		return err
 	}
 	if ctx == nil {

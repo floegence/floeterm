@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const execFileAsync = promisify(execFile);
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const npmCliPath = process.env.npm_execpath;
-const expectedVersion = '0.30.0';
+const expectedVersion = '0.31.0';
 const expectedExports = ['.', './live', './semantic', './sessions'];
 const forbiddenContent = [
   '@floegence/ghostty-web',
@@ -97,6 +97,14 @@ try {
   const root = await import(pathToFileURL(path.join(installedRoot, 'dist/index.js')));
   const semantic = await import(pathToFileURL(path.join(installedRoot, 'dist/entries/semantic.js')));
   const live = await import(pathToFileURL(path.join(installedRoot, 'dist/entries/live.js')));
+  const goBounds = await readFile(path.join(packageRoot, '../terminal-go/size.go'), 'utf8');
+  for (const [key, name] of Object.entries({ minCols: 'MinTerminalCols', minRows: 'MinTerminalRows', maxCols: 'MaxTerminalCols', maxRows: 'MaxTerminalRows' })) {
+    assert.match(goBounds, new RegExp(name + '\\s*=\\s*' + live.TERMINAL_SIZE_LIMITS[key] + '\\b'));
+  }
+  assert.deepEqual(live.clampTerminalSize(19, 4), { cols: 20, rows: 5 });
+  assert.deepEqual(live.clampTerminalSize(80.9, 24.5), { cols: 80, rows: 24 });
+  assert.deepEqual(live.clampTerminalSize(501, 201), { cols: 500, rows: 200 });
+  assert.throws(() => live.clampTerminalSize(NaN, 5), live.TerminalSizeError);
   const sessions = await import(pathToFileURL(path.join(installedRoot, 'dist/entries/sessions.js')));
 
   for (const [name, value] of Object.entries({

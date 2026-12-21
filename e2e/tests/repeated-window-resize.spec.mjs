@@ -153,6 +153,16 @@ test('keeps the semantic live session and surface geometry through repeated wind
     expect(current.geometry.generation, `canonical generation regressed at resize ${i + 1}`).toBeGreaterThanOrEqual(previous.geometry.generation);
     previous = current;
   }
+  // Constrain the pane itself so the application toolbar keeps its normal height.
+  const narrow = await page.addStyleTag({ content: '.terminalPane { max-width: 140px; max-height: 64px; }' });
+  await expect.poll(readState).toMatchObject({
+    connected: true, geometry: { cols: 20, rows: 5 }, presentation: { frameWidth: 20, frameHeight: 5 },
+    attachRequestCount: 1, lifecycleCloseCount: 0,
+  });
+  await narrow.evaluate(el => el.remove());
+  await expect.poll(readState).toMatchObject({
+    connected: true, geometry: previous.desired, attachRequestCount: 1, lifecycleCloseCount: 0,
+  });
   const lastState = await readState();
   expect(lastState.resizeApplied).toBeGreaterThan(0);
   expect(lastState.resizeRequests).toBeGreaterThanOrEqual(lastState.resizeApplied);

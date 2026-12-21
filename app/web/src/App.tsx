@@ -19,6 +19,7 @@ import {
   type TerminalKeyInputIntent,
   type TerminalThemeName,
 } from '@floegence/floeterm-terminal-web/semantic';
+import { clampTerminalSize } from '@floegence/floeterm-terminal-web/live';
 import { applyTerminalThemeShell, ThemeSelector } from './themeCatalog';
 import { createTerminalRuntime, type AppTerminalTransport } from './terminalApi';
 import { createSemanticResizeController } from './semanticResizeController';
@@ -358,10 +359,9 @@ const SemanticTerminalViewport = (props: {
   const measure = () => {
     const bounds = canvas?.parentElement?.getBoundingClientRect();
     if (!bounds) return viewDimensions;
-    viewDimensions = {
-      cols: Math.max(20, Math.min(500, Math.floor(bounds.width / SEMANTIC_CELL_WIDTH_CSS_PX))),
-      rows: Math.max(5, Math.min(200, Math.floor(bounds.height / SEMANTIC_CELL_HEIGHT_CSS_PX))),
-    };
+    viewDimensions = clampTerminalSize(
+      bounds.width / SEMANTIC_CELL_WIDTH_CSS_PX, bounds.height / SEMANTIC_CELL_HEIGHT_CSS_PX,
+    );
     return viewDimensions;
   };
   const semanticResize = createSemanticResizeController({
@@ -591,10 +591,9 @@ const SingleTerminalPane = (props: {
   const measuredDimensions = () => {
     const host = semanticCanvas?.parentElement?.getBoundingClientRect();
     if (!host) return viewDimensions;
-    return {
-      cols: Math.max(20, Math.min(500, Math.floor(host.width / SEMANTIC_CELL_WIDTH_CSS_PX))),
-      rows: Math.max(5, Math.min(200, Math.floor(host.height / SEMANTIC_CELL_HEIGHT_CSS_PX))),
-    };
+    return clampTerminalSize(
+      host.width / SEMANTIC_CELL_WIDTH_CSS_PX, host.height / SEMANTIC_CELL_HEIGHT_CSS_PX,
+    );
   };
   const semanticResize = createSemanticResizeController({
     measure: () => {

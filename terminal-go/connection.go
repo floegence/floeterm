@@ -109,7 +109,7 @@ func (s *Session) ApplySemanticControllerSize(connectionID string, cols, rows in
 	if connectionID == "" {
 		return TerminalGeometry{}, fmt.Errorf("connection ID is required")
 	}
-	if err := validateTerminalSize(cols, rows); err != nil {
+	if err := ValidateTerminalSize(cols, rows); err != nil {
 		return TerminalGeometry{}, err
 	}
 	if err := s.beginPTYResize(); err != nil {
@@ -212,7 +212,7 @@ func (s *Session) applyConnectionSize(connectionID string, cols, rows int, force
 	if connectionID == "" {
 		return TerminalGeometry{}, fmt.Errorf("connection ID is required")
 	}
-	if err := validateTerminalSize(cols, rows); err != nil {
+	if err := ValidateTerminalSize(cols, rows); err != nil {
 		return TerminalGeometry{}, err
 	}
 
@@ -435,7 +435,7 @@ func (s *Session) applyPTYSizeLocked(cols, rows int, reason string, force bool) 
 	if s.PTY == nil {
 		return SemanticPresentation{}, false, fmt.Errorf("PTY not available")
 	}
-	if err := validateTerminalSize(cols, rows); err != nil {
+	if err := ValidateTerminalSize(cols, rows); err != nil {
 		return SemanticPresentation{}, false, err
 	}
 	changed := s.lastAppliedCols != cols || s.lastAppliedRows != rows
@@ -537,7 +537,7 @@ func (s *Session) ResizePTY(cols, rows int) error {
 		return errSessionClosed
 	}
 
-	if err := validateTerminalSize(cols, rows); err != nil {
+	if err := ValidateTerminalSize(cols, rows); err != nil {
 		return err
 	}
 	if len(s.connections) > 0 {

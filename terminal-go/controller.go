@@ -41,7 +41,7 @@ func (s *Session) ActivateSemanticView(
 	if s == nil || attachmentID == "" || principalID == "" || transportGeneration == 0 {
 		return SemanticPresentation{}, ControllerState{}, ErrControllerTransport
 	}
-	if err := validateTerminalSize(cols, rows); err != nil {
+	if err := ValidateTerminalSize(cols, rows); err != nil {
 		return SemanticPresentation{}, ControllerState{}, err
 	}
 	if err := s.beginPTYResize(); err != nil {
@@ -345,7 +345,7 @@ func (s *Session) interactSemanticView(
 		return err
 	}
 	if explicitSize {
-		if err := validateTerminalSize(cols, rows); err != nil {
+		if err := ValidateTerminalSize(cols, rows); err != nil {
 			return err
 		}
 	}
@@ -572,7 +572,7 @@ func (s *Session) RecordSemanticViewSize(attachmentID string, generation uint64,
 	if s == nil || attachmentID == "" || generation == 0 {
 		return ErrControllerTransport
 	}
-	if err := validateTerminalSize(cols, rows); err != nil {
+	if err := ValidateTerminalSize(cols, rows); err != nil {
 		return err
 	}
 	s.mu.Lock()
