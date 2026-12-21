@@ -10,7 +10,7 @@ interaction.
 ## Install
 
 ```bash
-npm install @floegence/floeterm-terminal-web@0.31.0
+npm install @floegence/floeterm-terminal-web@0.32.0
 ```
 
 `WheelRouter` routes one vertical gesture to either view-local history or the live

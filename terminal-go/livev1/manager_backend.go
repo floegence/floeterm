@@ -181,6 +181,17 @@ func (b *ManagerBackend) WriteInput(_ context.Context, attachment Attach, input 
 	return b.writeSemanticInput(attachment, terminal.SemanticInput{Kind: "bytes", Data: input.Data})
 }
 
+func (b *ManagerBackend) BeginComposition(_ context.Context, attachment Attach) error {
+	if b == nil || b.manager == nil {
+		return ErrSessionNotFound
+	}
+	session, ok := b.manager.GetSession(attachment.SessionID)
+	if !ok || session == nil {
+		return ErrSessionNotFound
+	}
+	return session.BeginComposition(attachment.ConnectionID, "local", attachment.AttachGeneration)
+}
+
 func (b *ManagerBackend) WriteInputIntent(_ context.Context, attachment Attach, input InputIntent) error {
 	action := ""
 	switch input.Action {

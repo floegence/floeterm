@@ -15,7 +15,10 @@ var (
 
 // InputReservation grants exclusive input without registering a view or changing geometry.
 // A released reservation can never become current again.
-type InputReservation struct{ session *Session }
+type InputReservation struct {
+	session     *Session
+	cooperative bool
+}
 
 func (s *Session) ReserveInput() (*InputReservation, error) {
 	s.mu.Lock()
@@ -58,12 +61,19 @@ func (r *InputReservation) Release() {
 	defer s.mu.Unlock()
 	if s.inputOwner == r {
 		s.inputOwner = nil
+		if r.cooperative {
+			s.inputChangedLocked()
+		}
 	}
 }
 
 // Send encodes one intent (and optionally Enter after text) against the exact
 // observed actor state. ErrInputUncertain must never trigger automatic replay.
 func (r *InputReservation) Send(ctx context.Context, sequence uint64, input SemanticInput, submit bool) error {
+	return r.send(ctx, sequence, input, submit, nil)
+}
+
+func (r *InputReservation) send(ctx context.Context, sequence uint64, input SemanticInput, submit bool, check func(*Session) error) error {
 	if r == nil || r.session == nil {
 		return ErrInputReserved
 	}
@@ -78,6 +88,11 @@ func (r *InputReservation) Send(ctx context.Context, sequence uint64, input Sema
 	defer s.mu.Unlock()
 	if s.inputOwner != r {
 		return ErrInputReserved
+	}
+	if check != nil {
+		if err := check(s); err != nil {
+			return err
+		}
 	}
 	a := s.semanticActor
 	if s.closed || !s.isActive || s.PTY == nil || a == nil {

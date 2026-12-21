@@ -492,6 +492,9 @@ func (s *Session) checkShellIntegrationChange(chunk []byte) {
 		case shellIntegrationCommandFinished, shellIntegrationPromptReady:
 			s.mu.Lock()
 			if !s.closed && s.acceptsShellLifecycleSignalLocked(signal) {
+				if signal.kind == shellIntegrationPromptReady && signal.lifecycleNonce != "" && s.userInput.submitted {
+					s.releaseUserInputLocked()
+				}
 				s.pendingForegroundProgram = ""
 				s.pendingForegroundSSHTarget = ""
 			}

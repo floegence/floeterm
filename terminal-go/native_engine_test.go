@@ -849,3 +849,76 @@ func TestReservedInputDetachedNativePTY(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A real PTY with echo disabled exercises input that does not advance the frame.
+func TestCooperativeInputNativePTY(t *testing.T) {
+	m := NewManager(ManagerConfig{Logger: NopLogger{}})
+	defer m.Cleanup()
+	s, err := m.CreateProgramSession("cooperative", t.TempDir(), Program{Executable: "/bin/sh", Args: []string{"-c", "stty -echo; echo READY; read -r a; echo FIRST-$a; read -r b; echo SECOND-$b; read -r end"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = m.ActivateSession(s.ID, 80, 24); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 6*time.Second)
+	defer cancel()
+	wait := func(want string) uint64 {
+		var seq uint64
+		for {
+			p, e := s.WaitPresentation(ctx, seq)
+			if e != nil {
+				t.Fatal(e)
+			}
+			seq = p.Sequence
+			var b strings.Builder
+			for _, row := range p.Frame.Rows {
+				for _, c := range row.Cells {
+					b.WriteString(c.Text)
+				}
+			}
+			if strings.Contains(b.String(), want) {
+				return seq
+			}
+		}
+	}
+	seq := wait("READY")
+	r, err := s.ReserveCooperativeInput(s.ToSessionInfo().ExecutionContext.Application, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Release()
+	before, err := r.State()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = s.AttachSemanticView("a", "local", 1); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.Interact("a", "local", 1, 0, []byte("human")); err != nil {
+		t.Fatalf("human typing while sharing: %v", err)
+	}
+	intent := SemanticInput{Kind: "text", Text: "agent"}
+	if err = r.Send(ctx, seq, before.Revision, intent, true); err != ErrUserInputActive {
+		t.Fatal(err)
+	}
+	if err = s.Interact("a", "local", 1, s.Controller().Epoch, []byte{13}); err != nil {
+		t.Fatal(err)
+	}
+	seq = wait("FIRST-human")
+	blocked, _ := r.State()
+	if !blocked.Protected {
+		t.Fatal("unverified prompt released the keyboard")
+	}
+	if err = r.Continue(blocked.Revision, s.Controller()); err != nil {
+		t.Fatal(err)
+	}
+	if err = r.Send(ctx, seq, before.Revision, intent, true); err != ErrPresentationChanged {
+		t.Fatal(err)
+	}
+	next, _ := r.State()
+	if err = r.Send(ctx, seq, next.Revision, intent, true); err != nil {
+		t.Fatal(err)
+	}
+	wait("SECOND-agent")
+}

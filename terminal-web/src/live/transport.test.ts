@@ -384,11 +384,15 @@ describe('semantic terminal live transport', () => {
       data: new TextEncoder().encode('paste'),
     });
 
+    await bundle.transport.beginComposition('session');
+    const preedit = new TerminalLiveDecoder().push(streams[0]!.writes[4]!)[0]!;
+    expect(preedit.type).toBe(0x0b);
+    expect([...preedit.payload]).toEqual([0, 0, 0, 0, 0, 0, 0, 4]);
     const replacing = bundle.transport.attachWithPresentation('session', 120, 40);
     await waitUntil(() => streams.length === 2 && streams[1]!.writes.length === 1);
     streams[1]!.push(encodeAttached({ presentationSequence: 2n, geometryGeneration: 2n, controllerEpoch: 2n, cols: 120, rows: 40, isController: true }));
     await expect(replacing).resolves.toMatchObject({ runtimeAttachGeneration: 2, cols: 120, rows: 40 });
-    expect(streams[0]!.writes).toHaveLength(4);
+    expect(streams[0]!.writes).toHaveLength(5);
 
     await expect(bundle.transport.clearSemanticContent?.('session')).resolves.toEqual({
       presentationSequence: 2,
