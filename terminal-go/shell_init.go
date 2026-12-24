@@ -347,6 +347,12 @@ else
     unset ZDOTDIR
 fi
 
+# Start a fresh line before PROMPT_SP pads a partial row into a soft wrap.
+# Keep OSC 133;L local to this shell and let the user's rc override it.
+if [[ -o interactive && -z "${PROMPT_EOL_MARK-}" && "${(t)PROMPT_EOL_MARK}" != *readonly* ]]; then
+    typeset -g +x PROMPT_EOL_MARK=$'\e]133;L\a'
+fi
+
 # Source user's original zsh configuration.
 if [ -f "%s/.zshrc" ]; then
     source "%s/.zshrc"

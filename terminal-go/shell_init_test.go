@@ -1212,3 +1212,39 @@ func contains(items []string, needle string) bool {
 	}
 	return false
 }
+
+func TestZshPromptBoundaryStaysLocal(t *testing.T) {
+	zsh, err := exec.LookPath("zsh")
+	if err != nil {
+		t.Skip("zsh unavailable")
+	}
+	for _, tc := range []struct{ name, before, rc, want string }{
+		{"default", "", "", "\x1b]133;L\a"},
+		{"early custom", "PROMPT_EOL_MARK=early", "", "early"},
+		{"read only", "readonly PROMPT_EOL_MARK=", "", ""},
+		{"user override", "", "PROMPT_EOL_MARK=custom", "custom"},
+		{"user cleared", "", "PROMPT_EOL_MARK=", ""},
+		{"user disabled padding", "", "unsetopt PROMPT_SP", "disabled"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			init := filepath.Join(home, "init.zsh")
+			if err := os.WriteFile(init, []byte(zshInitScriptForHome(false, home)), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(home, ".zshrc"), []byte(tc.rc+"\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.Command(zsh, "-fic", tc.before+"\n"+`
+source "$1" || exit 1
+if [[ -o promptsp ]]; then print -rn -- "$PROMPT_EOL_MARK"; else print -rn -- disabled; fi
+# Nested shells and clients such as ssh must never inherit the OSC sequence.
+"$2" -fc '[[ "$PROMPT_EOL_MARK" != *"]133;L"* ]]' || exit 2
+`, "probe", init, zsh)
+			cmd.Env = []string{"HOME=" + home, "PATH=/bin:/usr/bin", "PROMPT_EOL_MARK="}
+			if out, err := cmd.CombinedOutput(); err != nil || string(out) != tc.want {
+				t.Fatalf("got %q (%v), want %q", out, err, tc.want)
+			}
+		})
+	}
+}

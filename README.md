@@ -49,6 +49,9 @@ Key contracts:
   admission. This transfers same-principal control, applies canonical geometry, and
   writes the input exactly once without waiting for a separate activation round trip.
 - Resize acknowledgements mean canonical geometry was actually applied.
+- In integrated interactive zsh sessions, the default prompt starts on a fresh
+  line after partial output. This boundary survives reflow. The marker stays
+  local to the shell and user startup files can override it.
 - IME composition commits Unicode input exactly once and anchors to the semantic
   cursor without applying device-pixel ratio twice.
 
@@ -63,8 +66,8 @@ Key contracts:
 Install the released packages:
 
 ```bash
-go get github.com/floegence/floeterm/terminal-go@v0.33.0
-npm install @floegence/floeterm-terminal-web@0.33.0
+go get github.com/floegence/floeterm/terminal-go@v0.33.1
+npm install @floegence/floeterm-terminal-web@0.33.1
 ```
 
 Use `Session.ShareInput` for a revocable writer alongside attached views. Send each complete intent once against an observed sequence. Later output or typing can change the screen without blocking the writer. Both sources use the same PTY and may edit the same line. Observe again after writing, never replay uncertain input, and release the writer when sharing ends. IME preedit stays local.
